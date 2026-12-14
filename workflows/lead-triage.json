@@ -1,0 +1,212 @@
+{
+  "name": "Triagem de leads (webhook)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-lead",
+      "name": "Webhook lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Triagem de lead: valida, normaliza, pontua e decide a fila.\n// Mesma lógica de src/triage.js (testada fora do n8n).\nconst lead = $input.first().json.body ?? $input.first().json;\nconst tel = String(lead.telefone ?? '').replace(/\\D/g, '');\nconst telefone = tel.length >= 12 && tel.startsWith('55') ? tel.slice(2) : tel;\nconst email = String(lead.email ?? '').trim().toLowerCase();\nconst mensagem = String(lead.mensagem ?? '').trim();\n\nconst erros = [];\nif (!String(lead.nome ?? '').trim()) erros.push('nome é obrigatório');\nif (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) erros.push('email inválido');\nif (telefone && (telefone.length < 10 || telefone.length > 11)) erros.push('telefone inválido');\nif (!email && !telefone) erros.push('informe email ou telefone');\nif (!mensagem) erros.push('mensagem é obrigatória');\nif (erros.length) return [{ json: { status: 'invalido', erros } }];\n\nconst orcamento = Number(lead.orcamento) || 0;\nlet pontos = 0; const motivos = [];\nif (orcamento >= 5000) { pontos += 40; motivos.push('orçamento alto'); }\nelse if (orcamento >= 2000) { pontos += 25; motivos.push('orçamento médio'); }\nelse if (orcamento > 0) { pontos += 10; motivos.push('orçamento informado'); }\nconst urgencia = ['urgente','hoje','agora','prazo','amanhã','amanha'].find(p => mensagem.toLowerCase().includes(p));\nif (urgencia) { pontos += 30; motivos.push('urgência na mensagem'); }\nif (mensagem.length >= 120) { pontos += 15; motivos.push('mensagem detalhada'); }\nelse if (mensagem.length >= 40) { pontos += 8; motivos.push('mensagem com contexto'); }\nif (telefone && email) { pontos += 15; motivos.push('telefone e email informados'); }\npontos = Math.min(pontos, 100);\n\nconst prioridade = pontos >= 60 ? 'alta' : pontos >= 30 ? 'media' : 'baixa';\nreturn [{ json: {\n  status: 'ok', prioridade, fila: prioridade === 'alta' ? 'urgente' : 'normal',\n  pontos, motivos,\n  chave_dedupe: telefone ? `tel:${telefone}` : `email:${email}`,\n  nome: String(lead.nome).trim(), email, telefone, mensagem, orcamento,\n} }];"
+      },
+      "id": "validar-e-classificar",
+      "name": "Validar e classificar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.prioridade }}",
+              "rightValue": "alta",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "prioridade-alta?",
+      "name": "Prioridade alta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "acao",
+              "value": "avisar equipe agora (ex.: Slack/WhatsApp)",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fila-urgente",
+      "name": "Fila urgente",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2",
+              "name": "acao",
+              "value": "registrar e responder no horário comercial",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fila-normal",
+      "name": "Fila normal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "responder",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Triagem de leads\nWebhook recebe o lead, o nó Code valida e pontua (orçamento, urgência, detalhe, canais de contato) e o IF manda prioridade alta pra fila urgente. Sem credenciais: troque os nós Set por Slack, email ou planilha da sua stack.\n\nA chave_dedupe serve pra ignorar reenvio do mesmo contato (guarde num banco/planilha e compare antes de avisar).",
+        "height": 220,
+        "width": 420,
+        "color": 4
+      },
+      "id": "nota",
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook lead": {
+      "main": [
+        [
+          {
+            "node": "Validar e classificar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar e classificar": {
+      "main": [
+        [
+          {
+            "node": "Prioridade alta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prioridade alta?": {
+      "main": [
+        [
+          {
+            "node": "Fila urgente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fila normal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fila urgente": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fila normal": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

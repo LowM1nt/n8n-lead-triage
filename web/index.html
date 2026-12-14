@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triagem de leads no n8n — simulador</title>
+<meta name="description" content="Simulador da triagem de leads do workflow n8n: valida, pontua e decide a fila.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="pagina">
+  <header class="topo">
+    <span class="selo"><span class="ponto"></span> automação n8n</span>
+    <h1>Triagem de leads, sem lead urgente perdido na fila</h1>
+    <p class="sub">Um workflow do n8n recebe o lead por webhook, valida os dados, pontua pelo orçamento, pela urgência da mensagem e pelos canais de contato, e manda prioridade alta pra fila urgente. Aqui você testa a mesma lógica no navegador, sem subir o n8n.</p>
+    <div class="fluxo" aria-label="Fluxo do workflow">
+      <span class="no ativo">Webhook</span><span class="seta">→</span>
+      <span class="no ativo">Validar e classificar</span><span class="seta">→</span>
+      <span class="no">Prioridade alta?</span><span class="seta">→</span>
+      <span class="no">Fila urgente</span><span class="seta">/</span>
+      <span class="no">Fila normal</span><span class="seta">→</span>
+      <span class="no">Responder</span>
+    </div>
+  </header>
+
+  <section class="cartao">
+    <div class="form-grade">
+      <div>
+        <label class="rotulo" for="nome">Nome</label>
+        <input id="nome" value="Maria Exemplo" autocomplete="off">
+      </div>
+      <div>
+        <label class="rotulo" for="orcamento">Orçamento (R$)</label>
+        <input id="orcamento" type="number" min="0" step="100" value="6000">
+      </div>
+      <div>
+        <label class="rotulo" for="email">Email</label>
+        <input id="email" value="maria@exemplo.com" autocomplete="off">
+      </div>
+      <div>
+        <label class="rotulo" for="telefone">Telefone</label>
+        <input id="telefone" value="+55 (17) 99999-0000" autocomplete="off">
+      </div>
+      <div class="larga">
+        <label class="rotulo" for="mensagem">Mensagem</label>
+        <textarea id="mensagem" rows="3">Preciso de um site institucional urgente, com página de serviços e formulário. Consigo fechar ainda hoje se o prazo couber.</textarea>
+      </div>
+    </div>
+    <div class="acoes">
+      <button class="primario" id="enviar">Enviar lead</button>
+      <button class="secundario" id="exemplo-normal">Exemplo simples</button>
+      <button class="secundario" id="exemplo-invalido">Exemplo sem contato</button>
+    </div>
+    <div class="resultado" id="resultado" aria-live="polite"></div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="grade">
+    <article class="cartao passo">
+      <span class="numero">1</span>
+      <h2>Valida antes de avisar</h2>
+      <p>Email ou telefone precisa existir e estar válido. Lead sem canal de contato volta com o erro, em vez de virar notificação inútil pra equipe.</p>
+    </article>
+    <article class="cartao passo">
+      <span class="numero">2</span>
+      <h2>Pontua com regra simples</h2>
+      <p>Orçamento vale até 40 pontos, urgência na mensagem 30, detalhe e canais completos fecham os 100. A partir de 60, a fila é a urgente.</p>
+    </article>
+    <article class="cartao passo">
+      <span class="numero">3</span>
+      <h2>Dedupe pelo contato</h2>
+      <p>A chave sai do telefone normalizado (ou do email). Envie o mesmo lead duas vezes aqui em cima e veja a segunda cair como duplicado.</p>
+    </article>
+  </section>
+
+  <footer class="rodape">
+    Workflow importável, lógica testada e como rodar o n8n local estão no
+    <a href="https://github.com/LowM1nt/n8n-lead-triage">repositório no GitHub</a>.
+    Feito por Luis Prado.
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
