@@ -65,3 +65,14 @@ test("orçamento médio com urgência vira prioridade média ou alta", () => {
   assert.ok(["media", "alta"].includes(r.prioridade));
   assert.ok(r.motivos.length >= 2);
 });
+
+test("workflow do n8n e simulador usam as mesmas palavras de urgência da lógica testada", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = JSON.parse(await readFile(new URL("../workflows/lead-triage.json", import.meta.url), "utf8"));
+  const codigoWorkflow = workflow.nodes.find((n) => n.type === "n8n-nodes-base.code").parameters.jsCode;
+  const simulador = await readFile(new URL("../web/app.js", import.meta.url), "utf8");
+  for (const palavra of ["urgente", "hoje", "agora", "o quanto antes", "prazo", "amanhã", "amanha"]) {
+    assert.ok(codigoWorkflow.includes(palavra), `workflow sem "${palavra}"`);
+    assert.ok(simulador.includes(palavra), `simulador sem "${palavra}"`);
+  }
+});

@@ -65,7 +65,7 @@ A mesma regra do nó Code vive em `src/triage.js`, separada para testar:
 npm test
 ```
 
-7 testes cobrem normalização de telefone, validação, pontuação, filas e dedupe.
+8 testes cobrem normalização de telefone, validação, pontuação, filas e dedupe.
 
 ## O que aprendi
 
